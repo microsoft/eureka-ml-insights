@@ -364,7 +364,7 @@ class BiLevelCountAggregatorTest(BiLevelAggregatorTestData, unittest.TestCase):
             {
                 "group": "a",
                 "categorical_metric": {
-                    "x": {"mean": 1.0, "std": np.nan},
+                    "x": {"mean": 1.0, "std": 1.4142135623730951},
                     "y": {"mean": 2.0, "std": 1.4142135623730951},
                 },
             },
@@ -373,7 +373,7 @@ class BiLevelCountAggregatorTest(BiLevelAggregatorTestData, unittest.TestCase):
                 "categorical_metric": {
                     "z": {"mean": 1.5, "std": 0.7071067811865476},
                     "y": {"mean": 1.0, "std": 0.0},
-                    "x": {"mean": 0.5, "std": np.nan},
+                    "x": {"mean": 0.5, "std": 0.7071067811865476},
                 },
             },
         ]
@@ -395,23 +395,40 @@ class BiLevelCountAggregatorTest(BiLevelAggregatorTestData, unittest.TestCase):
         expected = [
             {
                 "categorical_metric": {
-                    "x": {"mean": 1.0, "std": 0.707},
+                    "x": {"mean": 1.0, "std": 1.0},
                     "y": {"mean": 2.0, "std": 1.0},
-                    "z": {"mean": 1.0, "std": 0.707},
+                    "z": {"mean": 1.0, "std": 1.0},
                 }
             }
         ]
         for i in range(len(count_agg.aggregated_result)):
-            self.assertAlmostEqual(
-                count_agg.aggregated_result[i]["categorical_metric"]["x"]["mean"],
-                expected[i]["categorical_metric"]["x"]["mean"],
-                places=self.precision,
-            )
-            self.assertAlmostEqual(
-                count_agg.aggregated_result[i]["categorical_metric"]["x"]["std"],
-                expected[i]["categorical_metric"]["x"]["std"],
-                places=self.precision,
-            )
+            for key in expected[i]["categorical_metric"]:
+                self.assertAlmostEqual(
+                    count_agg.aggregated_result[i]["categorical_metric"][key]["mean"],
+                    expected[i]["categorical_metric"][key]["mean"],
+                    places=self.precision,
+                )
+                self.assertAlmostEqual(
+                    count_agg.aggregated_result[i]["categorical_metric"][key]["std"],
+                    expected[i]["categorical_metric"][key]["std"],
+                    places=self.precision,
+                )
+
+    def test_bilevel_count_aggregator_sparse_label_zero_counts(self):
+        # Label "refusal" appears in only 1 of 3 repeats: counts [0, 0, 1] -> mean=1/3, std=0.577
+        data = pd.DataFrame(
+            {
+                "data_repeat_id": [1, 1, 2, 2, 3, 3],
+                "categorical_metric": ["ok", "ok", "ok", "ok", "ok", "refusal"],
+            }
+        )
+        count_agg = BiLevelCountAggregator(
+            ["categorical_metric"], first_groupby="data_repeat_id", second_groupby=None, output_dir=self.output_dir
+        )
+        count_agg.aggregate(data)
+        res = count_agg.aggregated_result[0]["categorical_metric"]["refusal"]
+        self.assertAlmostEqual(res["mean"], 1.0 / 3.0, places=self.precision)
+        self.assertAlmostEqual(res["std"], np.std([0, 0, 1], ddof=1), places=self.precision)
 
 
 class TestTwoColumnSumAverageAggregator(TestData, unittest.TestCase):

@@ -277,13 +277,13 @@ class BiLevelCountAggregator(Aggregator):
 
         # take the average and std of the first level aggregation for each group in the second groupby
         def agg_counts_by_avg_std(x):
-            counts = {}
-            for row in x:
-                for key, value in row.items():
-                    if key not in counts:
-                        counts[key] = []
-                    counts[key].append(value)
-            return {key: {"mean": sum(value) / len(x), "std": pd.Series(value).std()} for key, value in counts.items()}
+            rows = list(x)
+            keys = list(dict.fromkeys(key for row in rows for key in row))
+            result = {}
+            for key in keys:
+                series = pd.Series([row.get(key, 0) for row in rows], dtype=float)
+                result[key] = {"mean": series.mean(), "std": series.std()}
+            return result
 
         if self.second_groupby:
             gb = first_result.groupby(self.second_groupby)
