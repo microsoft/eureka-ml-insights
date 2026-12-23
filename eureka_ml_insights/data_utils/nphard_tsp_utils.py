@@ -49,7 +49,7 @@ def parse_path_from_model_output(model_output_string):
         final_answer = extract_final_answer(model_output_string)
         tour_string = extract_path(final_answer) if final_answer else None
 
-        if tour_string is None:
+        if not isinstance(tour_string, str):
             return "0,0,0,0"
 
         parts = re.findall(r"\d+|->", tour_string)
