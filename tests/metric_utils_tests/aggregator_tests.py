@@ -1,5 +1,7 @@
+import json
 import os
 import unittest
+from tempfile import TemporaryDirectory
 
 import numpy as np
 import pandas as pd
@@ -140,6 +142,20 @@ class TestCountAggregator(TestData, unittest.TestCase):
         count_agg = CountAggregator(["col2"], self.output_dir, group_by="col3")
         count_agg.aggregate(self.data)
         self.assertEqual(count_agg.aggregated_result, {"col2": {"a": {1: 1, 2: 1, 3: 1}, "c": {1: 1, 2: 1, 3: 1}}})
+
+    def test_grouped_counts_include_absent_labels(self):
+        """A repeat with no successes has zero accuracy and still yields a valid JSON report."""
+        data = pd.DataFrame({"repeat": [0, 0, 1, 1], "outcome": ["correct", "correct", "incorrect", "incorrect"]})
+        for normalize, expected in ((False, 2), (True, 1.0)):
+            with self.subTest(normalize=normalize), TemporaryDirectory() as directory:
+                counts = CountAggregator(["outcome"], directory, group_by="repeat", normalize=normalize)
+                counts.aggregate(data)
+                counts.write_results()
+                with open(counts.output_file) as report:
+                    self.assertEqual(
+                        json.load(report)["outcome"],
+                        {"0": {"correct": expected, "incorrect": 0}, "1": {"correct": 0, "incorrect": expected}},
+                    )
 
     def test_count_aggregator_group_by_multiple_columns(self):
         self.output_dir = create_logdir("CountAggregatorTests")
